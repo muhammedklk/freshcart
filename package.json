@@ -1,0 +1,47 @@
+{
+  "name": "freshcart-grocery-ecommerce",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test src/tests/*.test.mjs",
+    "lint": "eslint src api",
+    "backend:dev": "npm run dev --prefix backend",
+    "backend:start": "npm run start --prefix backend",
+    "backend:seed": "npm run seed --prefix backend",
+    "backend:create-admin": "npm run create-admin --prefix backend",
+    "backend:test": "npm test --prefix backend",
+    "backend:lint": "npm run lint --prefix backend"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "bootstrap": "^5.3.3",
+    "cloudinary": "^2.5.1",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "express-rate-limit": "^7.4.1",
+    "framer-motion": "^11.11.17",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "lucide-react": "^0.468.0",
+    "mongoose": "^8.8.2",
+    "multer": "^2.0.1",
+    "nodemailer": "^10.6.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "vite": "^5.4.10",
+    "eslint": "^9.15.0",
+    "@eslint/js": "^9.15.0",
+    "eslint-plugin-react": "^7.35.0",
+    "eslint-plugin-react-hooks": "^5.0.0"
+  }
+}
