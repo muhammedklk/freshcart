@@ -1,13 +1,31 @@
-import { createApp } from './app.js';
-import { connectDB } from './config/db.js';
-
 let cachedApp = null;
+let cachedModulePromise = null;
 
-function getApp() {
-  if (!cachedApp) {
-    cachedApp = createApp();
+async function loadServerlessModules() {
+  if (!cachedModulePromise) {
+    cachedModulePromise = Promise.all([import('./app.js'), import('./config/db.js')]).then(([appMod, dbMod]) => ({
+      createApp: appMod.createApp,
+      connectDB: dbMod.connectDB,
+    }));
   }
-  return cachedApp;
+  return cachedModulePromise;
+}
+
+export function normalizeServerlessUrl(rawUrl = '/api') {
+  const parsed = new URL(rawUrl || '/api', 'http://localhost');
+
+  if (parsed.searchParams.has('__fc_path')) {
+    const rawSubPath = (parsed.searchParams.get('__fc_path') || '').replace(/^\/+/, '');
+    parsed.searchParams.delete('__fc_path');
+    const cleanSubPath = rawSubPath.replace(/^api\/?/i, '').replace(/^index\.js\/?/i, '');
+    parsed.pathname = cleanSubPath ? `/api/${cleanSubPath}` : '/api';
+  } else if (parsed.pathname === '/api/index.js' || parsed.pathname.startsWith('/api/index.js/')) {
+    parsed.pathname = parsed.pathname.replace('/api/index.js', '/api') || '/api';
+  } else if (!parsed.pathname.startsWith('/api')) {
+    parsed.pathname = `/api${parsed.pathname.startsWith('/') ? '' : '/'}${parsed.pathname}`;
+  }
+
+  return `${parsed.pathname}${parsed.search}`;
 }
 
 /**
@@ -16,14 +34,16 @@ function getApp() {
  */
 export async function handleServerlessRequest(req, res) {
   try {
-    if (req.url && !req.url.startsWith('/api')) {
-      req.url = `/api${req.url.startsWith('/') ? '' : '/'}${req.url}`;
-    }
+    req.url = normalizeServerlessUrl(req.url);
 
+    const { createApp, connectDB } = await loadServerlessModules();
     await connectDB();
-    const app = getApp();
-    return app(req, res);
+    if (!cachedApp) {
+      cachedApp = createApp();
+    }
+    return cachedApp(req, res);
   } catch (err) {
+    cachedModulePromise = null;
     console.error('[Serverless] Request handling failed:', err);
     if (!res.headersSent) {
       res.statusCode = 500;
@@ -31,10 +51,7 @@ export async function handleServerlessRequest(req, res) {
       res.end(
         JSON.stringify({
           success: false,
-          message:
-            process.env.NODE_ENV === 'production'
-              ? 'Backend service unavailable. Check MongoDB connection and environment variables.'
-              : err?.message || 'Serverless initialization error',
+          message: err?.message || 'Backend service unavailable. Check MongoDB connection and environment variables.',
         }),
       );
     }

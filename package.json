@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:full": "node --input-type=module -e \"import { spawn } from 'node:child_process'; const opts = { stdio: 'inherit', shell: true }; const be = spawn('npm', ['run', 'backend:dev'], opts); const fe = spawn('npm', ['run', 'dev'], opts); const stop = () => { be.kill(); fe.kill(); process.exit(); }; process.on('SIGINT', stop); process.on('SIGTERM', stop);\"",
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test src/tests/*.test.mjs",

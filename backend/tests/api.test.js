@@ -895,7 +895,12 @@ describe('FreshCart Complete Backend Audit & Integration Suite', () => {
     const execFileAsync = promisify(execFile);
 
     const { default: apiIndexHandler } = await import('../../api/index.js');
-    const { default: apiCatchAllHandler } = await import('../../api/[...path].js');
+    const { normalizeServerlessUrl } = await import('../src/serverless.js');
+
+    assert.equal(normalizeServerlessUrl('/api/index.js?__fc_path=products&limit=250'), '/api/products?limit=250');
+    assert.equal(normalizeServerlessUrl('/api/index.js?__fc_path=v1/categories'), '/api/v1/categories');
+    assert.equal(normalizeServerlessUrl('/api/index.js?__fc_path='), '/api');
+    assert.equal(normalizeServerlessUrl('/health'), '/api/health');
 
     const apiRootRes = await request((req, res) => apiIndexHandler(req, res))
       .get('/api')
@@ -903,6 +908,14 @@ describe('FreshCart Complete Backend Audit & Integration Suite', () => {
       .set('Origin', 'https://freshcart-unified.vercel.app');
     assert.equal(apiRootRes.status, 200);
     assert.equal(apiRootRes.body.success, true);
+
+    const rewrittenProductsRes = await request((req, res) => apiIndexHandler(req, res))
+      .get('/api/index.js?__fc_path=products&limit=2')
+      .set('Host', 'freshcart-unified.vercel.app')
+      .set('Origin', 'https://freshcart-unified.vercel.app');
+    assert.equal(rewrittenProductsRes.status, 200);
+    assert.equal(rewrittenProductsRes.body.success, true);
+    assert.equal(rewrittenProductsRes.body.data.length, 2);
 
     const healthRes = await request((req, res) => apiIndexHandler(req, res))
       .get('/api/health')
@@ -916,7 +929,7 @@ describe('FreshCart Complete Backend Audit & Integration Suite', () => {
     assert.equal(rootHealthRes.status, 200);
     assert.equal(rootHealthRes.body.success, true);
 
-    const productsRes = await request((req, res) => apiCatchAllHandler(req, res))
+    const productsRes = await request((req, res) => apiIndexHandler(req, res))
       .get('/api/v1/products?limit=2')
       .set('Host', 'freshcart-unified.vercel.app')
       .set('Origin', 'https://freshcart-unified.vercel.app');
@@ -924,15 +937,15 @@ describe('FreshCart Complete Backend Audit & Integration Suite', () => {
     assert.equal(productsRes.body.success, true);
     assert.ok(Array.isArray(productsRes.body.data));
 
-    const blockedCrossOrigin = await request((req, res) => apiCatchAllHandler(req, res))
+    const blockedCrossOrigin = await request((req, res) => apiIndexHandler(req, res))
       .post('/api/v1/auth/login')
       .set('Host', 'freshcart-unified.vercel.app')
       .set('Origin', 'https://evil-attacker.example.com')
       .send({ email: 'nobody@example.com', password: 'Password123!' });
     assert.equal(blockedCrossOrigin.status, 403);
 
-    const allowedSameOriginPost = await request((req, res) => apiCatchAllHandler(req, res))
-      .post('/api/v1/addresses')
+    const allowedSameOriginPost = await request((req, res) => apiIndexHandler(req, res))
+      .post('/api/index.js?__fc_path=v1/addresses')
       .set('Host', 'freshcart-unified.vercel.app')
       .set('x-forwarded-host', 'freshcart-unified.vercel.app')
       .set('Origin', 'https://freshcart-unified.vercel.app')
@@ -953,7 +966,7 @@ describe('FreshCart Complete Backend Audit & Integration Suite', () => {
     const createdAddrId = createdAddr?.id;
     assert.ok(createdAddrId);
 
-    const putAddress = await request((req, res) => apiCatchAllHandler(req, res))
+    const putAddress = await request((req, res) => apiIndexHandler(req, res))
       .put(`/api/v1/addresses/${createdAddrId}`)
       .set('Host', 'freshcart-unified.vercel.app')
       .set('Origin', 'https://freshcart-unified.vercel.app')
@@ -972,7 +985,7 @@ describe('FreshCart Complete Backend Audit & Integration Suite', () => {
     const updatedAddr = putAddress.body.data.find((a) => a.id === createdAddrId);
     assert.equal(updatedAddr?.city, 'Kozhikode');
 
-    const patchDefaultAddress = await request((req, res) => apiCatchAllHandler(req, res))
+    const patchDefaultAddress = await request((req, res) => apiIndexHandler(req, res))
       .patch(`/api/v1/addresses/${createdAddrId}/default`)
       .set('Host', 'freshcart-unified.vercel.app')
       .set('Origin', 'https://freshcart-unified.vercel.app')
@@ -981,7 +994,7 @@ describe('FreshCart Complete Backend Audit & Integration Suite', () => {
     const defaultAddr = patchDefaultAddress.body.data.find((a) => a.id === createdAddrId);
     assert.equal(defaultAddr?.isDefault, true);
 
-    const deleteAddress = await request((req, res) => apiCatchAllHandler(req, res))
+    const deleteAddress = await request((req, res) => apiIndexHandler(req, res))
       .delete(`/api/v1/addresses/${createdAddrId}`)
       .set('Host', 'freshcart-unified.vercel.app')
       .set('Origin', 'https://freshcart-unified.vercel.app')
@@ -989,7 +1002,7 @@ describe('FreshCart Complete Backend Audit & Integration Suite', () => {
     assert.equal(deleteAddress.status, 200);
     assert.equal(deleteAddress.body.data.some((a) => a.id === createdAddrId), false);
 
-    const adminLoginRes = await request((req, res) => apiCatchAllHandler(req, res))
+    const adminLoginRes = await request((req, res) => apiIndexHandler(req, res))
       .post('/api/v1/auth/login')
       .set('Host', 'freshcart-unified.vercel.app')
       .set('Origin', 'https://freshcart-unified.vercel.app')
@@ -998,7 +1011,7 @@ describe('FreshCart Complete Backend Audit & Integration Suite', () => {
     const freshAdminToken = adminLoginRes.body.data.accessToken;
 
     // Reject forged binary uploads purely in memory without writing disk files
-    const spoofedUpload = await request((req, res) => apiCatchAllHandler(req, res))
+    const spoofedUpload = await request((req, res) => apiIndexHandler(req, res))
       .post('/api/v1/uploads/single')
       .set('Host', 'freshcart-unified.vercel.app')
       .set('Origin', 'https://freshcart-unified.vercel.app')

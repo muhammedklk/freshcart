@@ -104,6 +104,10 @@ export async function apiRequest(path, options = {}, { rawEnvelope = false, _ret
       throw new ApiError(payload?.message || `Request failed (${response.status})`, response.status, payload);
     }
 
+    if (!contentType.includes('application/json') && typeof payload === 'string' && payload.trim().startsWith('<')) {
+      throw new ApiError('API route returned HTML instead of JSON. Check the backend server or Vercel /api rewrite.', 502);
+    }
+
     return rawEnvelope ? payload : unwrapEnvelope(payload);
   } catch (error) {
     if (error instanceof ApiError) throw error;

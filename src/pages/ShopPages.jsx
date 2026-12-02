@@ -3,7 +3,7 @@ import { ArrowRight, ChevronDown, Filter, SearchX, SlidersHorizontal, X } from '
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { slugify } from '../utils/format';
-import { ProductGrid } from '../components/ProductCard';
+import { ProductGrid, ProductSkeletons } from '../components/ProductCard';
 import { Breadcrumb, EmptyState, PageMotion, ProductImage, SearchInput, SectionHead } from '../components/UI';
 import { usePageMeta } from '../hooks/usePageMeta';
 
@@ -98,7 +98,7 @@ export function SearchPage() {
 
 function ShopView({ title, intro, initialCategory = 'all', initialQuery = '', initialSort = 'featured', showBreadcrumb = true, category, featuredOnly = false, isSearch = false }) {
   const navigate = useNavigate();
-  const { catalogProducts, catalogCategories, catalogBrands } = useStore();
+  const { catalogProducts, catalogCategories, catalogBrands, catalogLoading, catalogError, refreshCatalog } = useStore();
   const maxCatalogPrice = useMemo(
     () => Math.max(BASE_MAX_PRICE, ...catalogProducts.map((p) => Math.ceil((p.price || 0) / 50) * 50)),
     [catalogProducts],
@@ -394,7 +394,17 @@ function ShopView({ title, intro, initialCategory = 'all', initialQuery = '', in
         <div className="shop-layout">
           {filters}
           <div className="shop-results">
-            {filtered.length ? (
+            {catalogLoading && catalogProducts.length === 0 ? (
+              <ProductSkeletons count={8} />
+            ) : catalogError && catalogProducts.length === 0 ? (
+              <EmptyState
+                icon={SearchX}
+                title="Unable to load products"
+                copy={`${catalogError} If running locally, start the backend API with npm run dev:full (or check Vercel environment variables and Atlas Network Access if deployed).`}
+                actionLabel="Retry loading"
+                onAction={() => refreshCatalog({ force: true })}
+              />
+            ) : filtered.length ? (
               <ProductGrid products={filtered} />
             ) : (
               <EmptyState

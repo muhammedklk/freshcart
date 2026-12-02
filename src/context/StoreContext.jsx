@@ -32,6 +32,7 @@ export function StoreProvider({ children }) {
   const [catalogBanners, setCatalogBanners] = useState(() => (API_CONFIG.useMock ? defaultBanners : []));
   const [storeConfig, setStoreConfig] = useState(DEFAULT_STORE_CONFIG);
   const [catalogLoading, setCatalogLoading] = useState(() => !API_CONFIG.useMock);
+  const [catalogError, setCatalogError] = useState('');
 
   const [cart, setCart] = useState(() => cartService.getCart());
   const [wishlist, setWishlist] = useState(() => wishlistService.getWishlist());
@@ -65,15 +66,25 @@ export function StoreProvider({ children }) {
     const now = Date.now();
     if (!force && now - lastCatalogFetchAt.current < 8000) return;
     lastCatalogFetchAt.current = now;
+    setCatalogLoading(true);
+    let nextCatalogError = '';
     try {
       const [prods, cats, brs, bnrs, cfg] = await Promise.all([
-        productService.listProducts({ limit: API_CONFIG.catalogLimit }).catch(() => null),
+        productService.listProducts({ limit: API_CONFIG.catalogLimit }).catch((err) => {
+          nextCatalogError = err?.message || 'Unable to load products from the backend API.';
+          return null;
+        }),
         categoryService.listCategories().catch(() => null),
         productService.listBrands().catch(() => null),
         productService.listBanners().catch(() => null),
         deliveryService.fetchConfig().catch(() => null),
       ]);
-      if (Array.isArray(prods)) setCatalogProducts(prods);
+      if (Array.isArray(prods)) {
+        setCatalogProducts(prods);
+        setCatalogError('');
+      } else {
+        setCatalogError(nextCatalogError || 'Unable to load products from the backend API.');
+      }
       if (Array.isArray(cats)) setCatalogCategories(cats);
       if (Array.isArray(brs)) setCatalogBrands(brs);
       if (Array.isArray(bnrs)) setCatalogBanners(bnrs);
@@ -489,6 +500,7 @@ export function StoreProvider({ children }) {
       catalogBanners,
       storeConfig,
       catalogLoading,
+      catalogError,
       refreshCatalog,
       getProductById,
       cart,
@@ -532,7 +544,7 @@ export function StoreProvider({ children }) {
       setDefaultAddress,
     }),
     [
-      catalogProducts, catalogCategories, catalogBrands, catalogBanners, storeConfig, catalogLoading, refreshCatalog, getProductById,
+      catalogProducts, catalogCategories, catalogBrands, catalogBanners, storeConfig, catalogLoading, catalogError, refreshCatalog, getProductById,
       cart, cartItems, cartTotals, couponCode, applyCoupon, removeCoupon,
       wishlist, orders, refreshOrders, cancelOrder, requestReturn, recentlyViewed, trackRecentlyViewed,
       toast, notify, drawerOpen, quickViewId,
