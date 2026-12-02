@@ -39,7 +39,7 @@ const data = {
     ['Baby Spinach', 'FreshCart Farms', 65, '200 g', 4.8, 'Tender leafy greens, triple-washed and ready to cook.', mealdb('Spinach')],
     ['Red Bell Pepper', 'FreshCart Farms', 99, '250 g', 4.7, 'Crisp, colourful peppers with a gentle natural sweetness.', mealdb('Red Pepper')],
     ['English Cucumber', 'FreshCart Farms', 49, '500 g', 4.6, 'Cool, crunchy cucumbers from trusted local growers.', mealdb('Cucumber')],
-    ['Cherry Tomatoes', 'FreshCart Farms', 79, '250 g', 4.8, 'Sweet, bright tomatoes for salads, toast and pasta.', mealdb('Cherry Tomatoes')],
+    ['Cherry Tomatoes', 'FreshCart Farms', 79, '250 g', 4.8, 'Sweet, bright tomatoes for salads, toast and pasta.', mealdb('Cherry Tomatoes'), 95, '17% off'],
     ['Broccoli Crown', 'FreshCart Farms', 89, '1 pc', 4.7, 'Firm green florets with a fresh, clean finish.', mealdb('Broccoli')],
     ['Rainbow Carrots', 'FreshCart Farms', 69, '500 g', 4.6, 'Colourful carrots, naturally crisp and earthy.', mealdb('Carrots')],
     ['French Beans', 'FreshCart Farms', 59, '250 g', 4.5, 'Tender beans perfect for a quick, bright side.', mealdb('Green Beans')],
@@ -60,7 +60,7 @@ const data = {
     ['Vanilla Yogurt', 'Lala', 68, '100 g', 4.5, 'Smooth cultured yogurt with a gentle vanilla note.', mealdb('Yogurt')],
   ],
   bakery: [
-    ['Sourdough Country Loaf', 'FreshCart Bakery', 159, '450 g', 4.9, 'Slow-fermented loaf with a caramelised crust and open crumb.', spoon('sourdough-bread.jpg')],
+    ['Sourdough Country Loaf', 'FreshCart Bakery', 159, '450 g', 4.9, 'Slow-fermented loaf with a caramelised crust and open crumb.', spoon('sourdough-bread.jpg'), 189, '16% off'],
     ['Butter Croissants', 'FreshCart Bakery', 139, '4 pcs', 4.8, 'Buttery, flaky croissants baked fresh each morning.', spoon('croissants.jpg')],
     ['Multigrain Sandwich Bread', 'Brennans', 95, '400 g', 4.7, 'Soft sliced bread packed with hearty grains and seeds.', mealdb('Wholegrain Bread')],
     ['Chocolate Chip Cookies', 'FreshCart Bakery', 119, '180 g', 4.7, 'Crisp-edged cookies with generous dark chocolate chips.', 'https://upload.wikimedia.org/wikipedia/commons/b/b4/Choco_chip_cookie.png'],
@@ -84,7 +84,7 @@ const data = {
     ['Chicken Wings', 'FreshCart Butchery', 199, '500 g', 4.7, 'Plump chicken wings for your favourite marinades.', mealdb('Chicken Wings')],
   ],
   seafood: [
-    ['Atlantic Salmon Fillet', 'FreshCart Catch', 799, '300 g', 4.9, 'Rich, buttery salmon fillet, pin-bone removed.', mealdb('Salmon')],
+    ['Atlantic Salmon Fillet', 'FreshCart Catch', 799, '300 g', 4.9, 'Rich, buttery salmon fillet, pin-bone removed.', mealdb('Salmon'), 899, '11% off'],
     ['Jumbo Prawns', 'FreshCart Catch', 599, '400 g', 4.8, 'Large cleaned prawns with sweet, firm flesh.', mealdb('Raw King Prawns')],
     ['Basa Fillet', 'FreshCart Catch', 329, '500 g', 4.6, 'Mild, flaky basa fillets for effortless weekday meals.', mealdb('White Fish Fillets')],
     ['Indian Mackerel', 'FreshCart Catch', 249, '500 g', 4.7, 'Freshly cleaned mackerel, richly flavoured and versatile.', mealdb('Mackerel')],
@@ -97,7 +97,7 @@ const data = {
   ],
   snacks: [
     ['Sea Salt Kettle Chips', 'FreshCart Pantry', 99, '150 g', 4.7, 'Thick-cut potato chips with simple sea salt crunch.', spoon('potato-chips.jpg')],
-    ['Roasted Almonds', 'FreshCart Pantry', 249, '200 g', 4.8, 'Slow-roasted whole almonds with a naturally buttery bite.', mealdb('Almonds')],
+    ['Roasted Almonds', 'FreshCart Pantry', 249, '200 g', 4.8, 'Slow-roasted whole almonds with a naturally buttery bite.', mealdb('Almonds'), 299, '17% off'],
     ['Dark Chocolate Bites', 'Cadbury', 179, '150 g', 4.7, 'Smooth 70% dark chocolate in snackable little squares.', mealdb('Dark Chocolate')],
     ['Masala Makhana', 'FreshCart Pantry', 129, '100 g', 4.6, 'Air-roasted fox nuts tossed in a bright masala blend.', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Fresh_Lotus_Seed-4049.jpg/960px-Fresh_Lotus_Seed-4049.jpg'],
     ['Trail Mix Berry', 'FreshCart Pantry', 219, '200 g', 4.7, 'Nuts, seeds and tangy dried berries in every handful.', spoon('trail-mix.jpg')],
@@ -108,7 +108,7 @@ const data = {
     ['Oat Energy Bars', 'Nature Valley', 149, '6 bars', 4.6, 'Chewy oats and dates for wholesome on-the-go energy.', 'https://images.openfoodfacts.org/images/products/001/600/048/7598/front_en.27.400.jpg'],
   ],
   beverages: [
-    ['Cold Brew Coffee', 'FreshCart Roasters', 149, '250 ml', 4.8, 'Slow-steeped single-origin coffee, smooth and bold.', spoon('brewed-coffee.jpg')],
+    ['Cold Brew Coffee', 'FreshCart Roasters', 149, '250 ml', 4.8, 'Slow-steeped single-origin coffee, smooth and bold.', spoon('brewed-coffee.jpg'), 179, '17% off'],
     ['Pressed Orange Juice', 'Simply Orange', 169, '1 L', 4.7, 'No-added-sugar orange juice with sunny citrus flavour.', mealdb('Orange Juice')],
     ['Sparkling Water Lime', 'Franklin & Sons', 69, '330 ml', 4.6, 'Crisp sparkling water lifted with natural lime.', mealdb('Soda Water')],
     ['Kombucha Ginger Lemon', 'Clearly Kombucha', 149, '330 ml', 4.7, 'Bright, lively kombucha with warming ginger notes.', 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Clearly_Kombucha_Lineup.jpg/960px-Clearly_Kombucha_Lineup.jpg'],
