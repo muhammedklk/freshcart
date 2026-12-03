@@ -1,7 +1,7 @@
 import React from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronDown, Heart, MapPin, Menu, PackageCheck, ShoppingBag, Trash2, UserRound, X } from 'lucide-react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { formatINR } from '../utils/format';
 import { useStore } from '../context/StoreContext';
 import { Logo, ProductImage, QuantitySelector, SearchInput, Toast } from '../components/UI';
@@ -17,11 +17,19 @@ const nav = [
 const deliveryLocations = ['Bengaluru 560001', 'Kochi 682001', 'Mumbai 400001', 'Chennai 600001', 'Hyderabad 500001', 'Delhi 110001'];
 
 export function SiteLayout() {
+  const [menuOpen, setMenuOpen] = React.useState(false);
+  const location = useLocation();
   useScrollTop();
+
+  React.useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname, location.search]);
+
   return (
     <>
       <Announcement />
-      <Header />
+      <Header menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
+      <MobileMenu open={menuOpen} close={() => setMenuOpen(false)} />
       <CartDrawer />
       <QuickViewModal />
       <React.Suspense fallback={<div style={{ minHeight: '55vh', display: 'grid', placeItems: 'center', color: '#2e6b43', fontWeight: 700 }}>Loading…</div>}>
@@ -51,9 +59,8 @@ const Announcement = () => {
   );
 };
 
-function Header() {
+function Header({ menuOpen, onOpenMenu }) {
   const { cartCount, wishlistCount, user, setDrawerOpen, catalogCategories, storeConfig } = useStore();
-  const [menuOpen, setMenuOpen] = React.useState(false);
   const [categoriesOpen, setCategoriesOpen] = React.useState(false);
   const [locationOpen, setLocationOpen] = React.useState(false);
   const [deliveryLocation, setDeliveryLocation] = React.useState(() => {
@@ -173,7 +180,14 @@ function Header() {
             <ShoppingBag size={19} />
             <span className="cart-count">{cartCount}</span>
           </button>
-          <button type="button" className="mobile-menu-toggle" onClick={() => setMenuOpen(true)} aria-label="Open menu">
+          <button
+            type="button"
+            className="mobile-menu-toggle"
+            onClick={onOpenMenu}
+            aria-label="Open menu"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-nav-drawer"
+          >
             <Menu size={23} />
           </button>
         </div>
@@ -233,7 +247,6 @@ function Header() {
           </span>
         </div>
       </div>
-      <MobileMenu open={menuOpen} close={() => setMenuOpen(false)} />
     </header>
   );
 }
@@ -255,7 +268,9 @@ function MobileMenu({ open, close }) {
     <AnimatePresence>
       {open && (
         <motion.div className="mobile-menu" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <button type="button" aria-label="Close menu" className="menu-scrim" onClick={close} />
           <motion.div
+            id="mobile-nav-drawer"
             className="mobile-menu__panel"
             role="dialog"
             aria-modal="true"
@@ -266,7 +281,9 @@ function MobileMenu({ open, close }) {
             transition={{ type: 'spring', damping: 28, stiffness: 260 }}
           >
             <div className="mobile-menu__head">
-              <Logo />
+              <div onClick={close}>
+                <Logo />
+              </div>
               <button type="button" onClick={close} aria-label="Close menu">
                 <X />
               </button>
@@ -299,7 +316,6 @@ function MobileMenu({ open, close }) {
               Your basket <span>{cartCount}</span>
             </button>
           </motion.div>
-          <button type="button" aria-label="Close menu" className="menu-scrim" onClick={close} />
         </motion.div>
       )}
     </AnimatePresence>
