@@ -4,12 +4,30 @@ import { readStorage, writeStorage } from './storage.js';
 
 const USERS_KEY = 'freshcart-demo-users';
 const SESSION_KEY = 'freshcart-demo-session';
+const SESSION_HINT_KEY = 'freshcart-has-session';
+
+function markSessionHint(active) {
+  try {
+    if (active) localStorage.setItem(SESSION_HINT_KEY, '1');
+    else localStorage.removeItem(SESSION_HINT_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 /**
  * Auth service: uses real JWT + HTTP-only refresh cookie endpoints when VITE_API_BASE_URL is configured,
  * and preserves offline demo behavior when VITE_USE_MOCK_API is true.
  */
 export const authService = {
+  hasSessionHint() {
+    try {
+      return localStorage.getItem(SESSION_HINT_KEY) === '1';
+    } catch {
+      return false;
+    }
+  },
+
   getSession() {
     if (!API_CONFIG.useMock && !getAccessToken()) return null;
     return readStorage(SESSION_KEY, null);
@@ -19,9 +37,15 @@ export const authService = {
     if (API_CONFIG.useMock) return this.getSession();
     try {
       const user = await apiRequest(API_CONFIG.endpoints.auth.me);
-      if (user) writeStorage(SESSION_KEY, user);
+      if (user) {
+        writeStorage(SESSION_KEY, user);
+        markSessionHint(true);
+      } else {
+        markSessionHint(false);
+      }
       return user;
     } catch {
+      markSessionHint(false);
       return null;
     }
   },
@@ -33,7 +57,10 @@ export const authService = {
         body: JSON.stringify({ email, password }),
       });
       if (data?.accessToken) setAccessToken(data.accessToken);
-      if (data?.user) writeStorage(SESSION_KEY, data.user);
+      if (data?.user) {
+        writeStorage(SESSION_KEY, data.user);
+        markSessionHint(true);
+      }
       return data?.user || data;
     }
 
@@ -63,7 +90,10 @@ export const authService = {
         body: JSON.stringify({ name, email, phone, password }),
       });
       if (data?.accessToken) setAccessToken(data.accessToken);
-      if (data?.user) writeStorage(SESSION_KEY, data.user);
+      if (data?.user) {
+        writeStorage(SESSION_KEY, data.user);
+        markSessionHint(true);
+      }
       return data?.user || data;
     }
 
@@ -105,6 +135,7 @@ export const authService = {
     }
     try {
       localStorage.removeItem(SESSION_KEY);
+      markSessionHint(false);
     } catch {
       // Ignore storage errors
     }

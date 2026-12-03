@@ -53,8 +53,8 @@ function generateUniqueOrderId() {
   return `FC${digits}${rand}`;
 }
 
-async function logInventoryChange({ product, type, quantityDelta, previousStock, newStock, orderId = '', actor = null, reason = '' }, session = null) {
-  const payload = {
+function buildInventoryEntry({ product, type, quantityDelta, previousStock, newStock, orderId = '', actor = null, reason = '' }) {
+  return {
     product: product._id,
     productId: product.id,
     sku: product.sku || '',
@@ -67,7 +67,15 @@ async function logInventoryChange({ product, type, quantityDelta, previousStock,
     actorEmail: actor?.email || 'system',
     reason,
   };
-  await InventoryTransaction.create([payload], session ? { session } : {});
+}
+
+async function createInventoryEntries(entries, session = null) {
+  if (!entries.length) return;
+  await InventoryTransaction.insertMany(entries, session ? { session } : {});
+}
+
+async function logInventoryChange(entry, session = null) {
+  await createInventoryEntries([buildInventoryEntry(entry)], session);
 }
 
 export async function placeOrderWithTransaction({ user, body, idempotencyKey }) {
@@ -116,6 +124,7 @@ export async function placeOrderWithTransaction({ user, body, idempotencyKey }) 
         validateStock: true,
         userId: user._id,
         session,
+        settings,
       });
 
       if (!computed.items.length) {
@@ -129,44 +138,65 @@ export async function placeOrderWithTransaction({ user, body, idempotencyKey }) 
       const qtyByProductId = new Map();
       for (const item of computed.items) {
         const key = String(item.product._id);
-        qtyByProductId.set(key, (qtyByProductId.get(key) || 0) + item.quantity);
+        const existing = qtyByProductId.get(key);
+        if (existing) {
+          existing.decrementBy += item.quantity;
+        } else {
+          qtyByProductId.set(key, { product: item.product, decrementBy: item.quantity });
+        }
       }
 
       const orderId = generateUniqueOrderId();
+      const productBulkOps = [];
+      const inventoryLedgerDocs = [];
 
-      for (const [prodObjectId, decrementBy] of qtyByProductId.entries()) {
-        const updatedProduct = await Product.findOneAndUpdate(
-          { _id: prodObjectId, status: 'active', stock: { $gte: decrementBy } },
-          { $inc: { stock: -decrementBy, stockQuantity: -decrementBy } },
-          { new: true, session },
-        );
+      for (const { product, decrementBy } of qtyByProductId.values()) {
+        const newStock = Math.max(0, product.stock - decrementBy);
+        const nextAvailability =
+          newStock <= 0 ? 'Out of stock' : newStock <= settings.lowStockThreshold ? 'Low stock' : 'In stock';
 
-        if (!updatedProduct) {
-          throw new ApiError(409, 'Insufficient stock for one or more items. Please review your basket.');
-        }
+        productBulkOps.push({
+          updateOne: {
+            filter: { _id: product._id, status: 'active', stock: { $gte: decrementBy } },
+            update: {
+              $inc: { stock: -decrementBy, stockQuantity: -decrementBy },
+              $set: { availability: nextAvailability },
+            },
+          },
+        });
 
-        const prevStock = updatedProduct.stock + decrementBy;
-        updatedProduct.availability =
-          updatedProduct.stock <= 0 ? 'Out of stock' : updatedProduct.stock <= settings.lowStockThreshold ? 'Low stock' : 'In stock';
-        await updatedProduct.save({ session });
-
-        await logInventoryChange(
-          {
-            product: updatedProduct,
+        inventoryLedgerDocs.push(
+          buildInventoryEntry({
+            product,
             type: 'order_reserved',
             quantityDelta: -decrementBy,
-            previousStock: prevStock,
-            newStock: updatedProduct.stock,
+            previousStock: product.stock,
+            newStock,
             orderId,
             actor: user,
             reason: `Reserved for order ${orderId}`,
-          },
-          session,
+          }),
         );
 
-        if (updatedProduct.stock <= settings.lowStockThreshold) {
-          lowStockTriggered.push(updatedProduct);
+        if (newStock <= settings.lowStockThreshold) {
+          lowStockTriggered.push({
+            id: product.id,
+            sku: product.sku,
+            name: product.name,
+            stock: newStock,
+          });
         }
+      }
+
+      if (productBulkOps.length) {
+        const bulkResult = await Product.bulkWrite(productBulkOps, {
+          ordered: true,
+          ...(session ? { session } : {}),
+        });
+        if (bulkResult.matchedCount !== productBulkOps.length) {
+          throw new ApiError(409, 'Insufficient stock for one or more items. Please review your basket.');
+        }
+        await createInventoryEntries(inventoryLedgerDocs, session);
       }
 
       if (computed.appliedCoupon) {
@@ -273,10 +303,10 @@ export async function placeOrderWithTransaction({ user, body, idempotencyKey }) 
       return orderDoc;
     });
 
-    await notifyOrderConfirmed(order).catch(() => {});
-    if (lowStockTriggered.length) {
-      await notifyAdminsLowStock(lowStockTriggered).catch(() => {});
-    }
+    await Promise.all([
+      notifyOrderConfirmed(order).catch(() => {}),
+      lowStockTriggered.length ? notifyAdminsLowStock(lowStockTriggered).catch(() => {}) : Promise.resolve(),
+    ]);
 
     return { order, deduplicated: false };
   } catch (err) {
@@ -334,30 +364,53 @@ export async function cancelOrderWithRestore({ orderId, user, reason }) {
       throw new ApiError(409, 'Order was already cancelled concurrently.');
     }
 
+    const restoreQtyById = new Map();
     for (const item of found.items) {
-      const updated = await Product.findOneAndUpdate(
-        { _id: item.product },
-        { $inc: { stock: item.quantity, stockQuantity: item.quantity } },
-        { new: true, session },
-      );
-      if (updated) {
-        const prevStock = updated.stock - item.quantity;
-        updated.availability =
-          updated.stock <= 0 ? 'Out of stock' : updated.stock <= settings.lowStockThreshold ? 'Low stock' : 'In stock';
-        await updated.save({ session });
-        await logInventoryChange(
-          {
-            product: updated,
+      const k = String(item.product);
+      restoreQtyById.set(k, (restoreQtyById.get(k) || 0) + item.quantity);
+    }
+
+    const prodIdsToRestore = [...restoreQtyById.keys()];
+    if (prodIdsToRestore.length) {
+      const prodQuery = Product.find({ _id: { $in: prodIdsToRestore } });
+      if (session) prodQuery.session(session);
+      const productsToRestore = await prodQuery;
+
+      const restoreOps = [];
+      const restoreLedger = [];
+      for (const product of productsToRestore) {
+        const qty = restoreQtyById.get(String(product._id)) || 0;
+        if (qty <= 0) continue;
+        const newStock = product.stock + qty;
+        const nextAvailability =
+          newStock <= 0 ? 'Out of stock' : newStock <= settings.lowStockThreshold ? 'Low stock' : 'In stock';
+
+        restoreOps.push({
+          updateOne: {
+            filter: { _id: product._id },
+            update: {
+              $inc: { stock: qty, stockQuantity: qty },
+              $set: { availability: nextAvailability },
+            },
+          },
+        });
+        restoreLedger.push(
+          buildInventoryEntry({
+            product,
             type: 'order_cancelled',
-            quantityDelta: item.quantity,
-            previousStock: prevStock,
-            newStock: updated.stock,
+            quantityDelta: qty,
+            previousStock: product.stock,
+            newStock,
             orderId: found.orderId,
             actor: user,
             reason: reason || `Cancelled order ${found.orderId}`,
-          },
-          session,
+          }),
         );
+      }
+
+      if (restoreOps.length) {
+        await Product.bulkWrite(restoreOps, { ordered: false, ...(session ? { session } : {}) });
+        await createInventoryEntries(restoreLedger, session);
       }
     }
 

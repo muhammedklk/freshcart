@@ -1,5 +1,5 @@
 import { API_CONFIG } from '../config/api.js';
-import { apiRequest, getAccessToken } from './apiClient.js';
+import { apiRequest, ensureAccessToken, getAccessToken } from './apiClient.js';
 import { readStorage, writeStorage } from './storage.js';
 
 const ORDERS_KEY = 'freshcart-orders';
@@ -37,7 +37,8 @@ export const orderService = {
 
   async createOrder(payload) {
     if (!API_CONFIG.useMock) {
-      if (!getAccessToken()) {
+      const token = await ensureAccessToken();
+      if (!token) {
         throw new Error('Please sign in to your account before placing an order.');
       }
       const idempotencyKey =

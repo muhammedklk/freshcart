@@ -15,6 +15,9 @@ function getTransporter() {
         user: env.smtp.user,
         pass: env.smtp.pass,
       },
+      connectionTimeout: 5000,
+      greetingTimeout: 5000,
+      socketTimeout: 5000,
     });
   }
   return transporter;

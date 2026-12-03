@@ -4,11 +4,19 @@ export const createOrderSchema = z.object({
   customer: z.object({
     name: z.string().trim().min(2, 'Full name is required'),
     email: z.string().trim().email('Valid email is required'),
-    phone: z.string().trim().regex(/^\d{10}$/, 'Use a 10-digit mobile number'),
+    phone: z
+      .string()
+      .trim()
+      .transform((v) => v.replace(/[\s()-]/g, '').replace(/^\+91(?=\d{10}$)/, ''))
+      .refine((v) => /^\d{10}$/.test(v), 'Use a 10-digit mobile number'),
     address: z.string().trim().min(3, 'Street address is required'),
     city: z.string().trim().min(2, 'City is required'),
     state: z.string().trim().min(2, 'State is required'),
-    pin: z.string().trim().regex(/^\d{6}$/, 'Use a 6-digit PIN code'),
+    pin: z
+      .string()
+      .trim()
+      .transform((v) => v.replace(/\s+/g, ''))
+      .refine((v) => /^\d{6}$/.test(v), 'Use a 6-digit PIN code'),
     instructions: z.string().trim().max(300).optional().default(''),
     payment: z.enum(['cod', 'upi', 'online']).optional().default('cod'),
   }),

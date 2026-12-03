@@ -1046,4 +1046,53 @@ describe('FreshCart Complete Backend Audit & Integration Suite', () => {
     assert.equal(guard.mongoUri || '', '');
     assert.match(guard.err, /In-memory database mode is strictly disabled/i);
   });
+
+  it('13. Batched 24-item checkout & cancel restore normalize formatted phone/PIN and execute atomically via bulkWrite', async () => {
+    const activeProds = await Product.find({ status: 'active', stock: { $gte: 5 } }).limit(24);
+    assert.equal(activeProds.length, 24);
+    const beforeStock = new Map(activeProds.map((p) => [p.id, p.stock]));
+
+    const bulkRes = await request(app)
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({
+        items: activeProds.map((p) => ({ id: p.id, unit: p.unit, quantity: 1 })),
+        customer: {
+          name: 'Bulk Basket User',
+          email: 'customer.test@freshcart.demo',
+          phone: '+91 98765 43210',
+          address: '42 Batch Checkout Ave',
+          city: 'Kochi',
+          state: 'Kerala',
+          pin: '682 001',
+          payment: 'cod',
+        },
+        idempotencyKey: `bulk-24-${Date.now()}`,
+      });
+    assert.equal(bulkRes.status, 201);
+    const bulkOrderId = bulkRes.body.data.orderId;
+    assert.equal(bulkRes.body.data.items.length, 24);
+    assert.equal(bulkRes.body.data.customer.phone, '9876543210');
+    assert.equal(bulkRes.body.data.shippingAddress.pin, '682001');
+
+    const afterReserve = await Product.find({ id: { $in: activeProds.map((p) => p.id) } });
+    for (const prod of afterReserve) {
+      assert.equal(prod.stock, beforeStock.get(prod.id) - 1);
+    }
+    const reservedCount = await InventoryTransaction.countDocuments({ orderId: bulkOrderId, type: 'order_reserved' });
+    assert.equal(reservedCount, 24);
+
+    const cancelBulk = await request(app)
+      .patch(`/api/v1/orders/${bulkOrderId}/cancel`)
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ reason: 'Verify batch restore' });
+    assert.equal(cancelBulk.status, 200);
+
+    const afterRestore = await Product.find({ id: { $in: activeProds.map((p) => p.id) } });
+    for (const prod of afterRestore) {
+      assert.equal(prod.stock, beforeStock.get(prod.id));
+    }
+    const cancelledCount = await InventoryTransaction.countDocuments({ orderId: bulkOrderId, type: 'order_cancelled' });
+    assert.equal(cancelledCount, 24);
+  });
 });

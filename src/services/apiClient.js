@@ -39,7 +39,7 @@ export function unwrapEnvelope(payload) {
   return payload;
 }
 
-async function tryRefreshSession() {
+export async function tryRefreshSession() {
   if (refreshPromise) return refreshPromise;
   refreshPromise = (async () => {
     try {
@@ -63,6 +63,13 @@ async function tryRefreshSession() {
     }
   })();
   return refreshPromise;
+}
+
+export async function ensureAccessToken() {
+  const existing = getAccessToken();
+  if (existing) return existing;
+  await tryRefreshSession();
+  return getAccessToken();
 }
 
 /**

@@ -32,7 +32,7 @@ export function resolveApiUrl(path = '', baseUrl = API_CONFIG.baseUrl) {
 export const API_CONFIG = {
   baseUrl: normalizeApiBase(hasViteEnv ? import.meta.env.VITE_API_BASE_URL : '', hasViteEnv),
   useMock: hasViteEnv ? import.meta.env.VITE_USE_MOCK_API === 'true' : true,
-  timeoutMs: 12000,
+  timeoutMs: 25000,
   catalogLimit: 250,
   endpoints: {
     products: '/products',

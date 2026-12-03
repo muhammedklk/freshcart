@@ -162,7 +162,7 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     if (API_CONFIG.useMock) return undefined;
     refreshCatalog({ force: true });
-    if (getAccessToken()) {
+    if (getAccessToken() || authService.hasSessionHint()) {
       hydrateFromBackend();
     }
     const onFocus = () => refreshCatalog();

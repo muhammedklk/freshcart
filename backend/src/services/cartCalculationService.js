@@ -62,9 +62,9 @@ export async function evaluateCoupon({ code, subtotal, userId = null, session = 
 export async function computeAuthoritativeCart(
   rawItems = [],
   couponCode = '',
-  { validateStock = false, userId = null, session = null } = {},
+  { validateStock = false, userId = null, session = null, settings: preloadedSettings = null } = {},
 ) {
-  const settings = await getStoreSettings(session);
+  const settings = preloadedSettings || (await getStoreSettings(session));
   const freeThreshold = settings?.freeDeliveryThreshold ?? 799;
   const baseDeliveryFee = settings?.deliveryFee ?? 59;
   const autoDiscThreshold = settings?.autoDiscountThreshold ?? 999;

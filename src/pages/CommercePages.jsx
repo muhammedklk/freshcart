@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -240,6 +240,7 @@ export function CheckoutPage() {
   const [checkoutError, setCheckoutError] = useState('');
   const [serviceability, setServiceability] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const checkoutAttemptRef = useRef({ signature: '', key: '' });
   const navigate = useNavigate();
 
   usePageMeta('Checkout', 'Complete your FreshCart order with delivery details and order summary.');
@@ -295,7 +296,9 @@ export function CheckoutPage() {
     setCheckoutError('');
 
     if (!API_CONFIG.useMock && !user) {
-      setCheckoutError('Please sign in to your FreshCart account before placing an order.');
+      const msg = 'Please sign in to your FreshCart account before placing an order.';
+      setCheckoutError(msg);
+      notify(msg, 'neutral');
       navigate('/login', { state: { from: '/checkout' } });
       return;
     }
@@ -305,34 +308,56 @@ export function CheckoutPage() {
       return;
     }
 
+    const normalizedPhone = form.phone.replace(/[\s()-]/g, '').replace(/^\+91(?=\d{10}$)/, '');
+    const normalizedPin = form.pin.replace(/\s+/g, '');
+
     const next = {};
     ['name', 'phone', 'email', 'address', 'city', 'state', 'pin'].forEach((field) => {
       if (!form[field].trim()) next[field] = 'Required';
     });
-    if (form.email && !/^\S+@\S+\.\S+$/.test(form.email)) next.email = 'Enter a valid email';
-    if (form.phone && !/^\d{10}$/.test(form.phone.replace(/\D/g, ''))) next.phone = 'Use a 10-digit phone number';
-    if (form.pin && !/^\d{6}$/.test(form.pin.trim())) next.pin = 'Use a 6-digit PIN code';
+    if (form.email && !/^\S+@\S+\.\S+$/.test(form.email.trim())) next.email = 'Enter a valid email';
+    if (form.phone && !/^\d{10}$/.test(normalizedPhone)) next.phone = 'Use a 10-digit phone number';
+    if (form.pin && !/^\d{6}$/.test(normalizedPin)) next.pin = 'Use a 6-digit PIN code';
     setErrors(next);
     if (Object.keys(next).length) return;
 
+    const normalizedCustomer = {
+      ...form,
+      name: form.name.trim(),
+      email: form.email.trim(),
+      phone: normalizedPhone,
+      address: form.address.trim(),
+      city: form.city.trim(),
+      state: form.state.trim(),
+      pin: normalizedPin,
+    };
+
+    const cartSignature = `${cartItems.map((i) => `${i.id}:${i.unit}:${i.quantity}`).join('|')}|${cartTotals.appliedCoupon?.code || ''}|${form.payment}`;
+    if (checkoutAttemptRef.current.signature !== cartSignature || !checkoutAttemptRef.current.key) {
+      checkoutAttemptRef.current = {
+        signature: cartSignature,
+        key: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      };
+    }
+
     setSubmitting(true);
     try {
-      if (saveNewAddress && addresses.every((a) => a.street !== form.address.trim() || a.pin !== form.pin.trim())) {
+      if (saveNewAddress && addresses.every((a) => a.street !== normalizedCustomer.address || a.pin !== normalizedPin)) {
         await saveAddress({
           label: 'Home',
-          fullName: form.name.trim(),
-          phone: form.phone.trim(),
-          street: form.address.trim(),
-          city: form.city.trim(),
-          state: form.state.trim(),
-          pin: form.pin.trim(),
+          fullName: normalizedCustomer.name,
+          phone: normalizedPhone,
+          street: normalizedCustomer.address,
+          city: normalizedCustomer.city,
+          state: normalizedCustomer.state,
+          pin: normalizedPin,
           isDefault: addresses.length === 0,
         }).catch(() => {});
       }
 
       const order = await createOrder({
-        customer: form,
-        address: `${form.address}, ${form.city}, ${form.state} – ${form.pin}`,
+        customer: normalizedCustomer,
+        address: `${normalizedCustomer.address}, ${normalizedCustomer.city}, ${normalizedCustomer.state} – ${normalizedPin}`,
         deliverySlot: form.deliverySlot,
         subtotal: cartTotals.subtotal,
         delivery: cartTotals.delivery,
@@ -340,7 +365,9 @@ export function CheckoutPage() {
         couponCode: cartTotals.appliedCoupon?.code || '',
         total: cartTotals.total,
         payment: form.payment,
+        idempotencyKey: checkoutAttemptRef.current.key,
       });
+      checkoutAttemptRef.current = { signature: '', key: '' };
 
       const targetOrderId = order.orderId || order.id;
 
