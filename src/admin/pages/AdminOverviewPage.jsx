@@ -130,7 +130,7 @@ export default function AdminOverviewPage() {
           </section>
 
           <section className="adm-two-col">
-            <div className="adm-card">
+            <div className="adm-card adm-card--stretch">
               <div className="adm-card__head">
                 <h3>Revenue & Order Velocity</h3>
                 <Link to="/admin/reports" className="adm-btn adm-btn--ghost adm-btn--sm">
@@ -215,7 +215,7 @@ export default function AdminOverviewPage() {
           </section>
 
           <section className="adm-two-col">
-            <div className="adm-card">
+            <div className="adm-card adm-card--stretch">
               <div className="adm-card__head">
                 <h3>Recent Orders</h3>
                 <Link to="/admin/orders" className="adm-btn adm-btn--ghost adm-btn--sm">All Orders</Link>

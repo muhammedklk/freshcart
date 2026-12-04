@@ -176,6 +176,7 @@
 .adm-head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
 .adm-card { background: var(--adm-surface); border: 1px solid var(--adm-border); border-radius: 14px; padding: 18px; min-width: 0; box-shadow: 0 2px 10px rgba(24, 38, 28, 0.03); }
+.adm-card--stretch { display: flex; flex-direction: column; }
 .adm-card__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
 .adm-card__head h3 { font-size: 15px; font-weight: 800; }
 
@@ -284,8 +285,8 @@
 .adm-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; min-width: 0; }
 .adm-two-col > *, .adm-grid-2 > * { min-width: 0; }
 
-.adm-chart-wrap { display: grid; gap: 14px; min-width: 0; }
-.adm-chart-summary { display: flex; flex-wrap: wrap; gap: 8px; }
+.adm-chart-wrap { flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.adm-chart-summary { display: flex; flex-wrap: wrap; gap: 8px; flex: 0 0 auto; }
 .adm-chart-pill {
   display: inline-flex;
   align-items: center;
@@ -299,7 +300,7 @@
 .adm-chart-pill span { color: var(--adm-muted); font-weight: 600; }
 .adm-chart-pill b { color: var(--adm-ink); font-weight: 800; }
 
-.adm-chart-frame { display: flex; align-items: stretch; gap: 10px; min-width: 0; }
+.adm-chart-frame { flex: 1 1 auto; display: flex; align-items: stretch; gap: 10px; min-width: 0; min-height: 220px; }
 .adm-chart-yaxis {
   display: flex;
   flex-direction: column;
@@ -312,12 +313,13 @@
   flex: 0 0 auto;
   min-width: 40px;
 }
-.adm-bar-chart-scroll { flex: 1 1 auto; min-width: 0; overflow-x: auto; padding-bottom: 2px; }
+.adm-bar-chart-scroll { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; overflow-x: auto; padding-bottom: 2px; }
 .adm-bar-chart {
+  flex: 1 1 auto;
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
   gap: 4px;
-  height: 210px;
+  min-height: 220px;
   padding: 20px 10px 0 6px;
   width: 100%;
   min-width: 260px;
@@ -329,7 +331,7 @@
 .adm-bar-chart--single .adm-bar-col { flex: 0 0 110px; }
 .adm-bar-chart--single .adm-bar-col__track { max-width: 64px; }
 
-.adm-bar-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; height: 100%; }
+.adm-bar-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; align-self: stretch; }
 .adm-bar-col__val { min-height: 14px; font-size: 10px; color: var(--adm-ink); font-weight: 800; white-space: nowrap; }
 .adm-bar-col:last-child .adm-bar-col__val,
 .adm-bar-chart:not(.adm-bar-chart--single) .adm-bar-col:last-child small { align-self: flex-end; }
