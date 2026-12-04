@@ -137,7 +137,7 @@ export default function AdminOverviewPage() {
                   Full Reports <ArrowRight size={14} />
                 </Link>
               </div>
-              <RevenueChart series={stats.salesSeries || []} />
+              <RevenueChart series={stats.salesSeries || []} range={range} />
             </div>
 
             <div className="adm-card">

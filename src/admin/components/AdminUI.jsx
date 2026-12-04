@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, Inbox, X } from 'lucide-react';
 
 export function formatAdminINR(value = 0) {
@@ -195,25 +195,102 @@ export function ModalShell({ open, title, subtitle, wide = false, onClose, child
   );
 }
 
-export function RevenueChart({ series = [] }) {
+const RANGE_LABELS = {
+  today: 'Today',
+  yesterday: 'Yesterday',
+  '7d': 'Last 7 days',
+  '30d': 'Last 14 days',
+  this_month: 'This month',
+  last_month: 'Last month',
+  custom: 'Custom window',
+  all: 'Recent timeline',
+};
+
+export function RevenueChart({ series = [], range = '30d' }) {
+  const scrollRef = useRef(null);
+  const visible = series.slice(-14);
+  const maxRev = Math.max(...visible.map((d) => Number(d.revenue) || 0), 0);
+  const scaleMax = Math.max(maxRev, 1);
+  const totalRevenue = visible.reduce((sum, d) => sum + (Number(d.revenue) || 0), 0);
+  const totalOrders = visible.reduce((sum, d) => sum + (Number(d.orders) || 0), 0);
+  const activeDays = visible.filter((d) => (Number(d.revenue) || 0) > 0);
+  const peakDay = activeDays.reduce((best, d) => (!best || d.revenue > best.revenue ? d : best), null);
+  const midTick = Math.round(scaleMax / 2);
+  const isSingleDay = visible.length === 1;
+  const windowLabel = series.length > 14 ? 'Last 14 days' : (RANGE_LABELS[range] || `${visible.length} days`);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el && el.scrollWidth > el.clientWidth) {
+      el.scrollLeft = el.scrollWidth;
+    }
+  }, [series]);
+
   if (!series.length) {
     return <div className="adm-chart-empty">No completed orders in this selected date range yet.</div>;
   }
-  const maxRev = Math.max(...series.map((d) => d.revenue), 1);
+
   return (
-    <div className="adm-bar-chart" aria-label="Revenue overview chart">
-      {series.slice(-14).map((item) => {
-        const pct = Math.max(8, Math.round((item.revenue / maxRev) * 100));
-        return (
-          <div className="adm-bar-col" key={item.date} title={`${item.date}: ${formatAdminINR(item.revenue)} (${item.orders} orders)`}>
-            <span className="adm-bar-col__val">{formatAdminINR(item.revenue)}</span>
-            <div className="adm-bar-col__track">
-              <div className="adm-bar-col__fill" style={{ height: `${pct}%` }} />
-            </div>
-            <small>{item.date.slice(5)}</small>
+    <div className="adm-chart-wrap" aria-label="Revenue overview chart">
+      <div className="adm-chart-summary">
+        <div className="adm-chart-pill">
+          <span>{windowLabel}</span>
+          <b>{formatAdminINR(totalRevenue)}</b>
+        </div>
+        <div className="adm-chart-pill">
+          <span>Velocity</span>
+          <b>{totalOrders} {totalOrders === 1 ? 'order' : 'orders'} · {activeDays.length} active {activeDays.length === 1 ? 'day' : 'days'}</b>
+        </div>
+        {peakDay && (
+          <div className="adm-chart-pill">
+            <span>Peak day</span>
+            <b>{peakDay.date.slice(5)} ({formatAdminINR(peakDay.revenue)})</b>
           </div>
-        );
-      })}
+        )}
+      </div>
+
+      <div className="adm-chart-frame">
+        <div className="adm-chart-yaxis" aria-hidden="true">
+          <span>{formatAdminINR(scaleMax)}</span>
+          <span>{formatAdminINR(midTick)}</span>
+          <span>₹0</span>
+        </div>
+
+        <div className="adm-bar-chart-scroll" ref={scrollRef}>
+          <div className={`adm-bar-chart ${isSingleDay ? 'adm-bar-chart--single' : ''}`}>
+            {visible.map((item, idx) => {
+              const rev = Number(item.revenue) || 0;
+              const orders = Number(item.orders) || 0;
+              const hasSales = rev > 0;
+              const pct = hasSales ? Math.max(6, Math.round((rev / scaleMax) * 100)) : 0;
+              const prevHasSales = idx > 0 && Number(visible[idx - 1]?.revenue || 0) > 0;
+              const nextHasSales = idx < visible.length - 1 && Number(visible[idx + 1]?.revenue || 0) > 0;
+              const showDateLabel = isSingleDay
+                || hasSales
+                || visible.length <= 7
+                || (idx === 0 && !nextHasSales)
+                || (idx === visible.length - 1 && !prevHasSales)
+                || (idx % 2 === 0 && idx < visible.length - 1 && !prevHasSales && !nextHasSales);
+              return (
+                <div
+                  className={`adm-bar-col ${hasSales ? 'is-active' : 'is-empty'}`}
+                  key={item.date}
+                  title={`${item.date}: ${formatAdminINR(rev)} (${orders} ${orders === 1 ? 'order' : 'orders'})`}
+                >
+                  <span className="adm-bar-col__val">{hasSales ? formatAdminINR(rev) : ''}</span>
+                  <div className="adm-bar-col__track">
+                    <div
+                      className={`adm-bar-col__fill ${hasSales ? '' : 'is-zero'}`}
+                      style={hasSales ? { height: `${pct}%` } : undefined}
+                    />
+                  </div>
+                  <small>{showDateLabel ? item.date.slice(5) : '·'}</small>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

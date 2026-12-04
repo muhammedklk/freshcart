@@ -427,6 +427,8 @@ describe('FreshCart Complete Backend Audit & Integration Suite', () => {
 
     assert.equal(statsRes.status, 200);
     assert.ok(Array.isArray(statsRes.body.data.salesSeries));
+    assert.equal(statsRes.body.data.salesSeries.length, 30);
+    assert.ok(statsRes.body.data.salesSeries.some((d) => d.orders >= 1 && d.revenue > 0));
     assert.ok(statsRes.body.data.orders.totalOrders >= 1);
 
     assert.equal(reportsRes.status, 200);

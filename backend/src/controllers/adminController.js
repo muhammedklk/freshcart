@@ -29,43 +29,89 @@ function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const IST_OFFSET_MS = 330 * 60 * 1000;
+
+function istDateString(date = new Date()) {
+  return new Date(date.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+function parseYmdParts(dateKey) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || '').trim());
+  if (!match) return null;
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+function shiftDateKey(dateKey, deltaDays) {
+  const parts = parseYmdParts(dateKey);
+  if (!parts) return dateKey;
+  const [y, m, d] = parts;
+  return new Date(Date.UTC(y, m - 1, d + deltaDays)).toISOString().slice(0, 10);
+}
+
+function istStartOfDateKey(dateKey) {
+  const parts = parseYmdParts(dateKey);
+  if (!parts) {
+    const parsed = new Date(dateKey);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  const [y, m, d] = parts;
+  return new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0) - IST_OFFSET_MS);
+}
+
+function istEndOfDateKey(dateKey) {
+  const parts = parseYmdParts(dateKey);
+  if (!parts) {
+    const parsed = new Date(dateKey);
+    if (Number.isNaN(parsed.getTime())) return null;
+    parsed.setHours(23, 59, 59, 999);
+    return parsed;
+  }
+  const [y, m, d] = parts;
+  return new Date(Date.UTC(y, m - 1, d, 23, 59, 59, 999) - IST_OFFSET_MS);
+}
+
 function resolveDateRange(range = '30d', fromStr = '', toStr = '') {
   const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const todayKey = istDateString(now);
+  const [year, month] = parseYmdParts(todayKey);
   let start = null;
   let end = null;
 
   switch (range) {
     case 'today':
-      start = startOfToday;
+      start = istStartOfDateKey(todayKey);
       end = now;
       break;
-    case 'yesterday':
-      start = new Date(startOfToday.getTime() - 86400000);
-      end = new Date(startOfToday.getTime() - 1);
+    case 'yesterday': {
+      const yestKey = shiftDateKey(todayKey, -1);
+      start = istStartOfDateKey(yestKey);
+      end = istEndOfDateKey(yestKey);
       break;
+    }
     case '7d':
-      start = new Date(startOfToday.getTime() - 6 * 86400000);
+      start = istStartOfDateKey(shiftDateKey(todayKey, -6));
       end = now;
       break;
     case '30d':
-      start = new Date(startOfToday.getTime() - 29 * 86400000);
+      start = istStartOfDateKey(shiftDateKey(todayKey, -29));
       end = now;
       break;
-    case 'this_month':
-      start = new Date(now.getFullYear(), now.getMonth(), 1);
+    case 'this_month': {
+      const firstKey = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-01`;
+      start = istStartOfDateKey(firstKey);
       end = now;
       break;
-    case 'last_month':
-      start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+    }
+    case 'last_month': {
+      const lastDayPrevMonth = new Date(Date.UTC(year, month - 1, 0)).toISOString().slice(0, 10);
+      const firstPrevMonth = `${lastDayPrevMonth.slice(0, 7)}-01`;
+      start = istStartOfDateKey(firstPrevMonth);
+      end = istEndOfDateKey(lastDayPrevMonth);
       break;
+    }
     case 'custom':
-      if (fromStr) start = new Date(fromStr);
-      if (toStr) {
-        end = new Date(toStr);
-        end.setHours(23, 59, 59, 999);
-      }
+      if (fromStr) start = istStartOfDateKey(fromStr);
+      if (toStr) end = istEndOfDateKey(toStr);
       break;
     case 'all':
     default:
@@ -78,9 +124,105 @@ function resolveDateRange(range = '30d', fromStr = '', toStr = '') {
   return Object.keys(filter).length ? { createdAt: filter } : {};
 }
 
+function buildCompleteSalesSeries(rawSeries = [], range = 'all', fromStr = '', toStr = '') {
+  if (!Array.isArray(rawSeries) || rawSeries.length === 0) return [];
+
+  const byDate = new Map();
+  for (const row of rawSeries) {
+    if (!row?.date) continue;
+    byDate.set(row.date, {
+      date: row.date,
+      revenue: Number(row.revenue || 0),
+      orders: Number(row.orders || 0),
+    });
+  }
+
+  const todayKey = istDateString(new Date());
+  const [year, month] = parseYmdParts(todayKey);
+  const sortedKeys = [...byDate.keys()].sort();
+  const earliestKey = sortedKeys[0];
+  const latestKey = sortedKeys[sortedKeys.length - 1];
+
+  let startKey;
+  let endKey;
+
+  switch (range) {
+    case 'today':
+      startKey = todayKey;
+      endKey = todayKey;
+      break;
+    case 'yesterday': {
+      const yestKey = shiftDateKey(todayKey, -1);
+      startKey = yestKey;
+      endKey = yestKey;
+      break;
+    }
+    case '7d':
+      startKey = shiftDateKey(todayKey, -6);
+      endKey = todayKey;
+      break;
+    case '30d':
+      startKey = shiftDateKey(todayKey, -29);
+      endKey = todayKey;
+      break;
+    case 'this_month':
+      startKey = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-01`;
+      endKey = todayKey;
+      break;
+    case 'last_month': {
+      const lastDayPrevMonth = new Date(Date.UTC(year, month - 1, 0)).toISOString().slice(0, 10);
+      startKey = `${lastDayPrevMonth.slice(0, 7)}-01`;
+      endKey = lastDayPrevMonth;
+      break;
+    }
+    case 'custom': {
+      const validFrom = parseYmdParts(fromStr) ? fromStr.trim() : '';
+      const validTo = parseYmdParts(toStr) ? toStr.trim() : '';
+      endKey = validTo || (latestKey > todayKey ? latestKey : todayKey);
+      const minWindowStart = shiftDateKey(endKey, -6);
+      startKey = validFrom || (earliestKey < minWindowStart ? earliestKey : minWindowStart);
+      break;
+    }
+    case 'all':
+    default: {
+      endKey = latestKey > todayKey ? latestKey : todayKey;
+      const defaultTailStart = shiftDateKey(endKey, -13);
+      startKey = earliestKey < defaultTailStart ? earliestKey : defaultTailStart;
+      break;
+    }
+  }
+
+  if (startKey > endKey) {
+    return sortedKeys.map((k) => byDate.get(k));
+  }
+
+  const maxSpanStart = shiftDateKey(endKey, -89);
+  const effectiveFillStart = startKey < maxSpanStart ? maxSpanStart : startKey;
+
+  const filled = [];
+  for (const key of sortedKeys) {
+    if (key < effectiveFillStart) {
+      filled.push(byDate.get(key));
+    }
+  }
+
+  let cursor = effectiveFillStart;
+  let guard = 0;
+  while (cursor <= endKey && guard < 95) {
+    filled.push(byDate.get(cursor) || { date: cursor, revenue: 0, orders: 0 });
+    cursor = shiftDateKey(cursor, 1);
+    guard += 1;
+  }
+
+  return filled;
+}
+
 export const getDashboardStats = asyncHandler(async (req, res) => {
   const settings = await getStoreSettings();
-  const dateFilter = resolveDateRange(req.query.range || 'all', req.query.from, req.query.to);
+  const range = req.query.range || 'all';
+  const from = req.query.from || '';
+  const to = req.query.to || '';
+  const dateFilter = resolveDateRange(range, from, to);
 
   const [
     totalProducts,
@@ -142,7 +284,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
       { $match: { ...dateFilter, orderStatus: { $nin: ['cancelled', 'refunded'] } } },
       {
         $group: {
-          _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: '+05:30' } },
           revenue: { $sum: '$total' },
           orders: { $sum: 1 },
         },
@@ -199,6 +341,8 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
     returnedOrders: 0,
   };
 
+  const paddedSalesSeries = buildCompleteSalesSeries(salesSeries, range, from, to);
+
   return sendSuccess(res, {
     message: 'Dashboard statistics fetched successfully',
     data: {
@@ -215,7 +359,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
       unreadAlerts,
       orders: stats,
       statusBreakdown,
-      salesSeries,
+      salesSeries: paddedSalesSeries,
       topProducts,
       categoryPerformance,
       recentOrders,
@@ -235,7 +379,7 @@ export const adminGetReports = asyncHandler(async (req, res) => {
       { $match: orderMatch },
       {
         $group: {
-          _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: '+05:30' } },
           orders: { $sum: 1 },
           grossRevenue: { $sum: '$subtotal' },
           discounts: { $sum: '$discount' },
