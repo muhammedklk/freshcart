@@ -268,6 +268,8 @@ export function RevenueChart({ series = [], range = '30d' }) {
   const midTick = Math.round(scaleMax / 2);
   const isSingleDay = visible.length === 1;
   const windowLabel = series.length > 14 ? 'Last 14 days' : (RANGE_LABELS[range] || `${visible.length} days`);
+  const avgOrderVal = totalOrders > 0 ? Math.round(totalRevenue / totalOrders) : 0;
+  const activeDailyAvg = activeDays.length > 0 ? Math.round(totalRevenue / activeDays.length) : 0;
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -382,6 +384,12 @@ export function RevenueChart({ series = [], range = '30d' }) {
             })}
           </div>
         </div>
+      </div>
+
+      <div className="adm-chart-meta">
+        <span>Avg order value: <b>{formatAdminINR(avgOrderVal)}</b></span>
+        <span>Daily avg (active): <b>{formatAdminINR(activeDailyAvg)}</b></span>
+        <span>Cancelled & refunded excluded</span>
       </div>
     </div>
   );

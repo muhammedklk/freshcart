@@ -166,7 +166,7 @@ export default function AdminOverviewPage() {
                     1,
                   );
                   return (
-                    <div className="adm-rank-list">
+                    <div className="adm-rank-list adm-rank-list--compact">
                       {topCats.map((cat, idx) => {
                         const rev = Number(cat.revenue) || 0;
                         const barPct = Math.max(6, Math.round((rev / maxCatRev) * 100));
@@ -180,11 +180,11 @@ export default function AdminOverviewPage() {
                             transition={{ duration: 0.3, delay: 0.18 + idx * 0.045, ease: [0.22, 1, 0.36, 1] }}
                           >
                             <div className="adm-rank-row__top">
-                              <div>
+                              <div className="adm-cat-label">
                                 <b style={{ textTransform: 'capitalize', fontSize: 13 }}>{cat._id}</b>
-                                <div style={{ fontSize: 11, color: '#6c776b' }}>{cat.unitsSold} units sold · {sharePct}% share</div>
+                                <span>{cat.unitsSold} units · {sharePct}%</span>
                               </div>
-                              <strong style={{ fontSize: 14 }}>{formatAdminINR(cat.revenue)}</strong>
+                              <strong style={{ fontSize: 13.5 }}>{formatAdminINR(cat.revenue)}</strong>
                             </div>
                             <div className="adm-cat-bar" aria-hidden="true">
                               <motion.div
