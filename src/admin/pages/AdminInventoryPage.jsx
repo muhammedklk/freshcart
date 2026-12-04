@@ -125,15 +125,16 @@ export default function AdminInventoryPage() {
       </div>
 
       <section className="adm-stats-grid">
-        <StatCard label="Total Units in Stock" value={summary.totalStockUnits ?? 0} hint="Across all catalog SKUs" icon={Boxes} />
+        <StatCard index={0} label="Total Units in Stock" value={summary.totalStockUnits ?? 0} hint="Across all catalog SKUs" icon={Boxes} />
         <StatCard
+          index={1}
           label="Low Stock SKUs"
           value={summary.lowStockCount ?? 0}
           hint={`Threshold: <= ${summary.lowStockThreshold ?? 10} units`}
           icon={AlertTriangle}
           tone="warn"
         />
-        <StatCard label="Out of Stock SKUs" value={summary.outOfStockCount ?? 0} hint="Require immediate restock" icon={PackageX} tone="danger" />
+        <StatCard index={2} label="Out of Stock SKUs" value={summary.outOfStockCount ?? 0} hint="Require immediate restock" icon={PackageX} tone="danger" />
       </section>
 
       {tab === 'levels' ? (

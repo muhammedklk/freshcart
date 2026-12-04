@@ -1,5 +1,8 @@
 import React, { useEffect, useRef } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, Inbox, X } from 'lucide-react';
+
+const ADM_EASE = [0.22, 1, 0.36, 1];
 
 export function formatAdminINR(value = 0) {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(value) || 0);
@@ -73,9 +76,17 @@ export function StatusBadge({ value, label }) {
   return <span className={`adm-badge ${tone}`}>{label || String(value || '—').replace(/_/g, ' ')}</span>;
 }
 
-export function StatCard({ label, value, hint, icon: Icon, tone = 'default' }) {
+export function StatCard({ label, value, hint, icon: Icon, tone = 'default', index = 0 }) {
+  const reduce = useReducedMotion();
   return (
-    <article className={`adm-stat adm-stat--${tone}`}>
+    <motion.article
+      className={`adm-stat adm-stat--${tone}`}
+      initial={reduce ? false : { opacity: 0, y: 14, scale: 0.985 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.35, delay: Math.min(index * 0.04, 0.32), ease: ADM_EASE }}
+      whileHover={reduce ? undefined : { y: -3, transition: { duration: 0.18, ease: 'easeOut' } }}
+      whileTap={reduce ? undefined : { scale: 0.99 }}
+    >
       <div className="adm-stat__head">
         <span>{label}</span>
         {Icon && (
@@ -86,7 +97,7 @@ export function StatCard({ label, value, hint, icon: Icon, tone = 'default' }) {
       </div>
       <strong>{value}</strong>
       {hint && <small>{hint}</small>}
-    </article>
+    </motion.article>
   );
 }
 
@@ -150,48 +161,86 @@ export function PaginationBar({ pagination, onPageChange }) {
 }
 
 export function ConfirmDialog({ open, title, message, confirmLabel = 'Confirm', danger = false, busy = false, onCancel, onConfirm }) {
-  if (!open) return null;
+  const reduce = useReducedMotion();
   return (
-    <div className="adm-modal-wrap" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" className="adm-modal-scrim" onClick={onCancel} aria-label="Close confirmation" />
-      <div className="adm-confirm">
-        <div className="adm-confirm__head">
-          <h4>{title}</h4>
-          <button type="button" className="adm-icon-btn" onClick={onCancel} aria-label="Close"><X size={16} /></button>
-        </div>
-        <p>{message}</p>
-        <div className="adm-confirm__actions">
-          <button type="button" className="adm-btn adm-btn--ghost" onClick={onCancel} disabled={busy}>Cancel</button>
-          <button
+    <AnimatePresence>
+      {open && (
+        <div className="adm-modal-wrap" role="dialog" aria-modal="true" aria-label={title}>
+          <motion.button
             type="button"
-            className={`adm-btn ${danger ? 'adm-btn--danger' : 'adm-btn--primary'}`}
-            onClick={onConfirm}
-            disabled={busy}
+            className="adm-modal-scrim"
+            onClick={onCancel}
+            aria-label="Close confirmation"
+            initial={reduce ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reduce ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.18 }}
+          />
+          <motion.div
+            className="adm-confirm"
+            initial={reduce ? false : { opacity: 0, y: 12, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reduce ? undefined : { opacity: 0, y: 8, scale: 0.97 }}
+            transition={{ duration: 0.22, ease: ADM_EASE }}
           >
-            {busy ? 'Working…' : confirmLabel}
-          </button>
+            <div className="adm-confirm__head">
+              <h4>{title}</h4>
+              <button type="button" className="adm-icon-btn" onClick={onCancel} aria-label="Close"><X size={16} /></button>
+            </div>
+            <p>{message}</p>
+            <div className="adm-confirm__actions">
+              <button type="button" className="adm-btn adm-btn--ghost" onClick={onCancel} disabled={busy}>Cancel</button>
+              <button
+                type="button"
+                className={`adm-btn ${danger ? 'adm-btn--danger' : 'adm-btn--primary'}`}
+                onClick={onConfirm}
+                disabled={busy}
+              >
+                {busy ? 'Working…' : confirmLabel}
+              </button>
+            </div>
+          </motion.div>
         </div>
-      </div>
-    </div>
+      )}
+    </AnimatePresence>
   );
 }
 
 export function ModalShell({ open, title, subtitle, wide = false, onClose, children }) {
-  if (!open) return null;
+  const reduce = useReducedMotion();
   return (
-    <div className="adm-modal-wrap" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" className="adm-modal-scrim" onClick={onClose} aria-label="Close modal" />
-      <div className={`adm-modal ${wide ? 'adm-modal--wide' : ''}`}>
-        <div className="adm-modal__head">
-          <div>
-            <h3>{title}</h3>
-            {subtitle && <p>{subtitle}</p>}
-          </div>
-          <button type="button" className="adm-icon-btn" onClick={onClose} aria-label="Close modal"><X size={18} /></button>
+    <AnimatePresence>
+      {open && (
+        <div className="adm-modal-wrap" role="dialog" aria-modal="true" aria-label={title}>
+          <motion.button
+            type="button"
+            className="adm-modal-scrim"
+            onClick={onClose}
+            aria-label="Close modal"
+            initial={reduce ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reduce ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.18 }}
+          />
+          <motion.div
+            className={`adm-modal ${wide ? 'adm-modal--wide' : ''}`}
+            initial={reduce ? false : { opacity: 0, y: 16, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reduce ? undefined : { opacity: 0, y: 10, scale: 0.98 }}
+            transition={{ duration: 0.24, ease: ADM_EASE }}
+          >
+            <div className="adm-modal__head">
+              <div>
+                <h3>{title}</h3>
+                {subtitle && <p>{subtitle}</p>}
+              </div>
+              <button type="button" className="adm-icon-btn" onClick={onClose} aria-label="Close modal"><X size={18} /></button>
+            </div>
+            <div className="adm-modal__body">{children}</div>
+          </motion.div>
         </div>
-        <div className="adm-modal__body">{children}</div>
-      </div>
-    </div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -207,6 +256,7 @@ const RANGE_LABELS = {
 };
 
 export function RevenueChart({ series = [], range = '30d' }) {
+  const reduce = useReducedMotion();
   const scrollRef = useRef(null);
   const visible = series.slice(-14);
   const maxRev = Math.max(...visible.map((d) => Number(d.revenue) || 0), 0);
@@ -233,19 +283,34 @@ export function RevenueChart({ series = [], range = '30d' }) {
   return (
     <div className="adm-chart-wrap" aria-label="Revenue overview chart">
       <div className="adm-chart-summary">
-        <div className="adm-chart-pill">
+        <motion.div
+          className="adm-chart-pill"
+          initial={reduce ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, delay: 0.04, ease: ADM_EASE }}
+        >
           <span>{windowLabel}</span>
           <b>{formatAdminINR(totalRevenue)}</b>
-        </div>
-        <div className="adm-chart-pill">
+        </motion.div>
+        <motion.div
+          className="adm-chart-pill"
+          initial={reduce ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, delay: 0.09, ease: ADM_EASE }}
+        >
           <span>Velocity</span>
           <b>{totalOrders} {totalOrders === 1 ? 'order' : 'orders'} · {activeDays.length} active {activeDays.length === 1 ? 'day' : 'days'}</b>
-        </div>
+        </motion.div>
         {peakDay && (
-          <div className="adm-chart-pill">
+          <motion.div
+            className="adm-chart-pill"
+            initial={reduce ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28, delay: 0.14, ease: ADM_EASE }}
+          >
             <span>Peak day</span>
             <b>{peakDay.date.slice(5)} ({formatAdminINR(peakDay.revenue)})</b>
-          </div>
+          </motion.div>
         )}
       </div>
 
@@ -271,18 +336,45 @@ export function RevenueChart({ series = [], range = '30d' }) {
                 || (idx === 0 && !nextHasSales)
                 || (idx === visible.length - 1 && !prevHasSales)
                 || (idx % 2 === 0 && idx < visible.length - 1 && !prevHasSales && !nextHasSales);
+              const edgeClass = idx === visible.length - 1 ? 'is-edge-right' : idx === 0 ? 'is-edge-left' : '';
+
               return (
                 <div
-                  className={`adm-bar-col ${hasSales ? 'is-active' : 'is-empty'}`}
-                  key={item.date}
+                  className={`adm-bar-col ${hasSales ? 'is-active' : 'is-empty'} ${edgeClass}`}
+                  key={`${range}-${item.date}`}
+                  tabIndex={0}
+                  aria-label={`${item.date}: ${formatAdminINR(rev)} (${orders} ${orders === 1 ? 'order' : 'orders'})`}
                   title={`${item.date}: ${formatAdminINR(rev)} (${orders} ${orders === 1 ? 'order' : 'orders'})`}
                 >
-                  <span className="adm-bar-col__val">{hasSales ? formatAdminINR(rev) : ''}</span>
+                  <div className="adm-bar-tooltip" role="tooltip">
+                    <b>{item.date.slice(5)}</b>
+                    <span>{formatAdminINR(rev)}</span>
+                    <small>{orders} {orders === 1 ? 'order' : 'orders'}</small>
+                  </div>
+                  <motion.span
+                    className="adm-bar-col__val"
+                    initial={reduce ? false : { opacity: 0, y: 4 }}
+                    animate={{ opacity: hasSales ? 1 : 0, y: 0 }}
+                    transition={{ duration: 0.25, delay: hasSales ? 0.2 + idx * 0.028 : 0, ease: ADM_EASE }}
+                  >
+                    {hasSales ? formatAdminINR(rev) : ''}
+                  </motion.span>
                   <div className="adm-bar-col__track">
-                    <div
-                      className={`adm-bar-col__fill ${hasSales ? '' : 'is-zero'}`}
-                      style={hasSales ? { height: `${pct}%` } : undefined}
-                    />
+                    {hasSales ? (
+                      <motion.div
+                        className="adm-bar-col__fill"
+                        initial={reduce ? false : { height: '0%', opacity: 0.45 }}
+                        animate={{ height: `${pct}%`, opacity: 1 }}
+                        transition={{ duration: 0.52, delay: 0.06 + idx * 0.028, ease: ADM_EASE }}
+                      />
+                    ) : (
+                      <motion.div
+                        className="adm-bar-col__fill is-zero"
+                        initial={reduce ? false : { scaleX: 0.3, opacity: 0 }}
+                        animate={{ scaleX: 1, opacity: 1 }}
+                        transition={{ duration: 0.26, delay: 0.04 + idx * 0.015, ease: ADM_EASE }}
+                      />
+                    )}
                   </div>
                   <small>{showDateLabel ? item.date.slice(5) : '·'}</small>
                 </div>
@@ -296,12 +388,25 @@ export function RevenueChart({ series = [], range = '30d' }) {
 }
 
 export function AdminToast({ toast }) {
-  if (!toast) return null;
+  const reduce = useReducedMotion();
   return (
-    <div className={`adm-toast adm-toast--${toast.type}`} role="status" aria-live="polite">
-      <Check size={16} />
-      <span>{toast.message}</span>
-    </div>
+    <AnimatePresence>
+      {toast && (
+        <motion.div
+          key={toast.id || toast.message}
+          className={`adm-toast adm-toast--${toast.type}`}
+          role="status"
+          aria-live="polite"
+          initial={reduce ? false : { opacity: 0, y: 16, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={reduce ? undefined : { opacity: 0, y: 10, scale: 0.96 }}
+          transition={{ duration: 0.22, ease: ADM_EASE }}
+        >
+          <Check size={16} />
+          <span>{toast.message}</span>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
